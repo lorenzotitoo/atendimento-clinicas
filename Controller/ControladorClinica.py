@@ -2,16 +2,17 @@ from Model.clinica import Clinica
 from Model.excecoes import SistemaClinicaError
 from Model.validacoes import validar_horario_funcionamento
 from View.LimiteClinica import LimiteClinica
+from DAO.clinicaDAO import ClinicaDAO
 
 class ControladorClinica:
-    def __init__(self, controlador_sistema: "ControladorSistema"):
-        self.__clinicas = []
+    def __init__(self, controlador_sistema: "ControladorSistema", dao: ClinicaDAO):
+        self.__dao = dao
         self.__controlador_sistema = controlador_sistema
         self.__limite_clinica = LimiteClinica()
 
     @property
     def clinicas(self) -> list[Clinica]:
-        return self.__clinicas
+        return self.__dao.get_all()
  
     @property
     def controlador_sistema(self):
@@ -34,13 +35,13 @@ class ControladorClinica:
                             dados["descricao"],
                             dados["horario_fun_inicio"],
                             dados["horario_fun_fim"])
-            self.__clinicas.append(clinica)
+            self.__dao.add(clinica)
             self.__limite_clinica.limite_mensagem("Clínica incluída com sucesso.")
         except SistemaClinicaError as erro:
             self.__limite_clinica.limite_mensagem(f"Ocorreu um erro ao tentar cadastrar a clínica: {erro}")
 
     def listar_clinicas(self):
-        self.__limite_clinica.exibir_clinicas(self.__clinicas)
+        self.__limite_clinica.exibir_clinicas(self.__dao.get_all())
 
     def alterar_clinica(self):
         clinica = self.buscar_clinica(self.__limite_clinica.escolher_clinica())
@@ -76,6 +77,7 @@ class ControladorClinica:
         clinica.descricao = dados["descricao"]
         clinica.horario_fun_inicio = dados["horario_fun_inicio"]
         clinica.horario_fun_fim = dados["horario_fun_fim"]
+        self.__dao.update(clinica)
         self.__limite_clinica.limite_mensagem("Clínica alterada com sucesso.")
 
     def excluir_clinica(self):
@@ -89,14 +91,18 @@ class ControladorClinica:
                 self.__limite_clinica.limite_mensagem("Não é possível excluir: a clínica possui atendimentos cadastrados.")
                 return
                 
-        self.__clinicas.remove(clinica)
+        self.__dao.remove(clinica)
         self.__limite_clinica.limite_mensagem("Clínica excluída com sucesso.")
     
     def buscar_clinica(self, nome: str) -> Clinica:
-        for clinica in self.__clinicas:
+        for clinica in self.__dao.get_all():
             if clinica.nome.lower() == nome.lower():
                 return clinica
         return None   
+
+    def atualizar_clinica(self, clinica: Clinica):
+        """Grava no arquivo uma clínica que foi modificada por outro controlador."""
+        self.__dao.update(clinica)
 
     def vincular_profissional(self):
         clinica = self.buscar_clinica(self.__limite_clinica.escolher_clinica())
@@ -112,6 +118,7 @@ class ControladorClinica:
         
         try:
             clinica.adicionar_profissional(profissional)
+            self.__dao.update(clinica)
             self.__limite_clinica.limite_mensagem(
                 "Profissional vinculado com sucesso."
             )
@@ -143,6 +150,7 @@ class ControladorClinica:
                     
         try:
             clinica.excluir_profissional(profissional)
+            self.__dao.update(clinica)
             self.__limite_clinica.limite_mensagem(
                 "Profissional desvinculado com sucesso."
             )

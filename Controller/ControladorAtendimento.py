@@ -5,16 +5,17 @@ from Model.pix import Pix
 from Model.cartaoCredito import CartaoCredito
 from Model.excecoes import SistemaClinicaError
 from View.LimiteAtendimento import LimiteAtendimento
+from DAO.atendimentoDAO import AtendimentoDAO
 
 class ControladorAtendimento:
-    def __init__(self, controlador_sistema: "ControladorSistema"):
-        self.__atendimentos = []
+    def __init__(self, controlador_sistema: "ControladorSistema", dao: AtendimentoDAO):
+        self.__dao = dao
         self.__controlador_sistema = controlador_sistema
         self.__limite_atendimento = LimiteAtendimento()
 
     @property
     def atendimentos(self) -> list[Atendimento]:
-        return self.__atendimentos
+        return self.__dao.get_all()
 
     @property
     def limite_atendimento(self) -> LimiteAtendimento:
@@ -79,12 +80,12 @@ class ControladorAtendimento:
             return
         
         # Gera ID sequencial e salva o atendimento
-        atendimento.id_atendimento = max([a.id_atendimento for a in self.__atendimentos], default=0) + 1
-        self.__atendimentos.append(atendimento)
+        atendimento.id_atendimento = max([a.id_atendimento for a in self.__dao.get_all()], default=0) + 1
+        self.__dao.add(atendimento)
         self.__limite_atendimento.limite_mensagem(f"Atendimento incluído com sucesso. ID: {atendimento.id_atendimento}")
 
     def listar_atendimentos(self):
-        self.__limite_atendimento.exibir_atendimentos(self.__atendimentos)
+        self.__limite_atendimento.exibir_atendimentos(self.__dao.get_all())
 
     def alterar_atendimento(self):
         atendimento = self.buscar_atendimento(self.__limite_atendimento.escolher_atendimento())
@@ -110,7 +111,7 @@ class ControladorAtendimento:
         except SistemaClinicaError as erro:
             self.__limite_atendimento.limite_mensagem(str(erro))
             return
-            
+        self.__dao.update(atendimento)
         self.__limite_atendimento.limite_mensagem("Atendimento alterado com sucesso.")
 
     def excluir_atendimento(self):
@@ -118,11 +119,11 @@ class ControladorAtendimento:
         if atendimento is None:
             self.__limite_atendimento.limite_mensagem("Atendimento não encontrado.")
             return
-        self.__atendimentos.remove(atendimento)
+        self.__dao.remove(atendimento)
         self.__limite_atendimento.limite_mensagem("Atendimento excluído com sucesso.")
 
     def buscar_atendimento(self, id_atendimento: int) -> Atendimento:
-        for atendimento in self.__atendimentos:
+        for atendimento in self.__dao.get_all():
             if atendimento.id_atendimento == id_atendimento:
                 return atendimento
         return None
@@ -142,6 +143,7 @@ class ControladorAtendimento:
         procedimento = Procedimento(dados["descricao"], dados["custo"], profissional)
         try:
             atendimento.adicionar_procedimento(procedimento)
+            self.__dao.update(atendimento)
             self.__limite_atendimento.limite_mensagem("Procedimento incluído com sucesso.")
         except (SistemaClinicaError, TypeError, ValueError) as erro:
             self.__limite_atendimento.limite_mensagem(f"Não foi possível incluir o procedimento: {erro}")
@@ -158,6 +160,7 @@ class ControladorAtendimento:
             return
         try:
             atendimento.remover_procedimento(atendimento.procedimentos[indice - 1])
+            self.__dao.update(atendimento)
             self.__limite_atendimento.limite_mensagem("Procedimento excluído com sucesso.")
         except Exception as erro:
             self.__limite_atendimento.limite_mensagem(f"Ocorreu um erro ao tentar excluir o Procedimento: {erro}")
@@ -196,6 +199,7 @@ class ControladorAtendimento:
             
         try:
             atendimento.alterar_procedimento(procedimento, dados["descricao"], dados["custo"], profissional)
+            self.__dao.update(atendimento)
             self.__limite_atendimento.limite_mensagem("Procedimento alterado com sucesso.")
         except (SistemaClinicaError, TypeError, ValueError) as erro:
             self.__limite_atendimento.limite_mensagem(f"Não foi possível alterar o procedimento: {erro}")
@@ -226,6 +230,7 @@ class ControladorAtendimento:
                 pagamento = CartaoCredito(dados["data"], atendimento, atendimento.paciente, dados["valor_pago"],
                                           dados["num_cartao"], dados["bandeira"])
             atendimento.adicionar_pagamento(pagamento)
+            self.__dao.update(atendimento)
         except (SistemaClinicaError, TypeError, ValueError) as erro:
             self.__limite_atendimento.limite_mensagem(f"Não foi possível incluir o pagamento: {erro}")
             return
@@ -253,6 +258,7 @@ class ControladorAtendimento:
             return
         try:
             atendimento.remover_pagamento(atendimento.pagamentos[indice - 1])
+            self.__dao.update(atendimento)
             self.__limite_atendimento.limite_mensagem("Pagamento excluído com sucesso.")
             self.__limite_atendimento.exibir_valor_restante(atendimento.calcular_valor_restante())
         except (TypeError, ValueError) as erro:

@@ -2,16 +2,17 @@ from Model.profissionalDeSaude import ProfissionalDeSaude
 from Model.excecoes import SistemaClinicaError
 from Model.validacoes import validar_cpf
 from View.LimiteProfissional import LimiteProfissional
+from DAO.profissionalDAO import ProfissionalDAO
 
 class ControladorProfissional:
-    def __init__(self, controlador_sistema: "ControladorSistema"):
+    def __init__(self, controlador_sistema: "ControladorSistema", dao: ProfissionalDAO):
         self.__controlador_sistema = controlador_sistema
-        self.__profissionais = []
+        self.__dao = dao
         self.__limite_profissional = LimiteProfissional()
 
     @property
     def profissionais(self) -> list[ProfissionalDeSaude]:
-        return self.__profissionais
+        return self.__dao.get_all()
 
     @property
     def limite_profissional(self) -> LimiteProfissional:
@@ -31,14 +32,14 @@ class ControladorProfissional:
                                            dados["cpf"],
                                            dados["especialidade"],
                                            dados["registro_profissional"])
-            self.__profissionais.append(profissional)
+            self.__dao.add(profissional)
             self.__limite_profissional.limite_mensagem("Profissional incluído com sucesso.")
 
         except SistemaClinicaError as erro:
             self.__limite_profissional.limite_mensagem(f"Ocorreu um erro ao tentar cadastrar o Profissional: {erro}")
 
     def listar_profissionais(self):
-        self.__limite_profissional.exibir_profissionais(self.__profissionais)
+        self.__limite_profissional.exibir_profissionais(self.__dao.get_all())
     
     def alterar_profissional(self):
         profissional = self.buscar_profissional(self.__limite_profissional.escolher_profissional())
@@ -63,6 +64,7 @@ class ControladorProfissional:
         profissional.cpf = dados["cpf"]
         profissional.especialidade = dados["especialidade"]
         profissional.registro_profissional = dados["registro_profissional"]
+        self.__dao.update(profissional)
         self.__limite_profissional.limite_mensagem("Profissional alterado com sucesso.")
 
     def excluir_profissional(self):
@@ -84,11 +86,12 @@ class ControladorProfissional:
         for clinica in self.__controlador_sistema.controlador_clinicas.clinicas:
             if profissional in clinica.profissionais:
                 clinica.excluir_profissional(profissional)
-        self.__profissionais.remove(profissional)
+                self.__controlador_sistema.controlador_clinicas.atualizar_clinica(clinica)
+        self.__dao.remove(profissional)
         self.__limite_profissional.limite_mensagem("Profissional excluído com sucesso.")
 
     def buscar_profissional(self, cpf: str) -> ProfissionalDeSaude:
-        for profissional in self.__profissionais:
+        for profissional in self.__dao.get_all():
             if profissional.cpf == cpf:
                 return profissional
         return None

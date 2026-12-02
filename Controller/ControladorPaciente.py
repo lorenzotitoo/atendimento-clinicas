@@ -5,16 +5,17 @@ from Model.validacoes import (validar_cpf,
                               calcular_idade,
                               IDADE_MINIMA_ATENDIMENTO)
 from View.LimitePaciente import LimitePaciente
+from DAO.pacienteDAO import PacienteDAO
 
 class ControladorPaciente:
-    def __init__(self, controlador_sistema: "ControladorSistema"):
+    def __init__(self, controlador_sistema: "ControladorSistema", dao: PacienteDAO):
         self.__controlador_sistema = controlador_sistema
-        self.__pacientes = []
+        self.__dao = dao
         self.__limite_paciente = LimitePaciente()
 
     @property
     def pacientes(self) -> list[Paciente]:
-        return self.__pacientes
+        return self.__dao.get_all()
 
     @property
     def limite_paciente(self) -> LimitePaciente:
@@ -34,13 +35,13 @@ class ControladorPaciente:
                 dados["cpf"],
                 dados["data_nasc"]
             )
-            self.__pacientes.append(paciente)
+            self.__dao.add(paciente)
             self.__limite_paciente.limite_mensagem("Paciente incluído com sucesso!")
         except SistemaClinicaError as erro:
             self.__limite_paciente.limite_mensagem(f"Ocorreu um erro ao tentar cadastrar o Paciente: {erro}")
     
     def listar_pacientes(self):
-        self.__limite_paciente.exibir_pacientes(self.__pacientes)
+        self.__limite_paciente.exibir_pacientes(self.__dao.get_all())
 
     def alterar_paciente(self):
         paciente = self.buscar_paciente(self.__limite_paciente.escolher_paciente())
@@ -73,6 +74,7 @@ class ControladorPaciente:
         paciente.celular = dados["celular"]
         paciente.cpf = dados["cpf"]
         paciente.data_nasc = dados["data_nasc"]
+        self.__dao.update(paciente)
         self.__limite_paciente.limite_mensagem("Paciente alterado com sucesso.")
 
     def excluir_paciente(self):
@@ -86,12 +88,12 @@ class ControladorPaciente:
                 self.__limite_paciente.limite_mensagem("Não é possível excluir: o paciente possui atendimentos cadastrados.")
                 return
                 
-        self.__pacientes.remove(paciente)
+        self.__dao.remove(paciente)
         self.__limite_paciente.limite_mensagem("Paciente excluído com sucesso.")
  
  
     def buscar_paciente(self, cpf: str) -> Paciente:
-        for paciente in self.__pacientes:
+        for paciente in self.__dao.get_all():
             if paciente.cpf == cpf:
                 return paciente
         return None

@@ -4,15 +4,25 @@ from Controller.ControladorProfissional import ControladorProfissional
 from Controller.ControladorAtendimento import ControladorAtendimento
 from Controller.ControladorRelatorio import ControladorRelatorio
 from View.LimiteSistema import LimiteSistema
+from DAO.pacienteDAO import PacienteDAO
+from DAO.profissionalDAO import ProfissionalDAO
+from DAO.clinicaDAO import ClinicaDAO
+from DAO.atendimentoDAO import AtendimentoDAO
 
 class ControladorSistema:
     def __init__(self):
         self.__limite_sistema = LimiteSistema()
         
-        self.__controlador_clinicas = ControladorClinica(self)
-        self.__controlador_pacientes = ControladorPaciente(self)
-        self.__controlador_profissionais = ControladorProfissional(self)
-        self.__controlador_atendimentos = ControladorAtendimento(self)
+        # A ordem importa: um DAO só pode referenciar DAOs que já existem (e já foram carregados).
+        paciente_dao = PacienteDAO()
+        profissional_dao = ProfissionalDAO()
+        clinica_dao = ClinicaDAO(profissional_dao)
+        atendimento_dao = AtendimentoDAO(paciente_dao, profissional_dao, clinica_dao)
+
+        self.__controlador_clinicas = ControladorClinica(self, clinica_dao)
+        self.__controlador_pacientes = ControladorPaciente(self, paciente_dao)
+        self.__controlador_profissionais = ControladorProfissional(self, profissional_dao)
+        self.__controlador_atendimentos = ControladorAtendimento(self, atendimento_dao)
         self.__controlador_relatorios = ControladorRelatorio(self)
 
     @property

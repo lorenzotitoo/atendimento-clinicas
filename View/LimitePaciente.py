@@ -1,56 +1,56 @@
-from datetime import datetime
-from View.entrada import ler_campo, OperacaoCanceladaError
+import FreeSimpleGUI as sg
+from View.LimiteJanela import (LimiteJanela, exigir_campos, ler_data, linha_campo,
+                               botoes_formulario, botao_opcao, tabela)
+
 
 class LimitePaciente:
+    PAINEL = "paciente"
+    FORM = "paciente_form"
+    TABELA = "paciente.tabela"
+    CAMPOS = {"nome": "Nome",
+              "celular": "Celular",
+              "cpf": "CPF",
+              "data_nasc": "Data de nascimento (DD/MM/AAAA)"}
+
+    def __init__(self):
+        self.__janela = LimiteJanela.instancia()
+        P = self.PAINEL
+        self.__janela.registrar_painel(P, [
+            [botao_opcao(P, 1, "Incluir"), botao_opcao(P, 2, "Listar"),
+             botao_opcao(P, 3, "Alterar"), botao_opcao(P, 4, "Excluir"),
+             sg.Button("Voltar", key=f"{P}.voltar", size=(14, 1))],
+            [sg.HorizontalSeparator()],
+            [tabela(self.TABELA, ["Nome", "Celular", "CPF", "Nascimento", "Idade"],
+                    [26, 14, 14, 12, 6])]])
+        self.__janela.registrar_painel(self.FORM, [
+            *[linha_campo(self.FORM, chave, rotulo) for chave, rotulo in self.CAMPOS.items()],
+            botoes_formulario(self.FORM)])
+
     def limite_opcoes(self) -> int:
-        print("\n===== PACIENTES =====")
-        print("1 - Incluir paciente")
-        print("2 - Listar pacientes")
-        print("3 - Alterar paciente")
-        print("4 - Excluir paciente")
-        print("0 - Voltar")
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            return -1
+        opcao = self.__janela.ler_opcao(self.PAINEL, "Pacientes")
+        if opcao != 0:
+            self.__janela.atualizar(self.TABELA, values=[])
+        return opcao
+
+    def __converter(self, v: dict) -> dict:
+        exigir_campos(v, self.CAMPOS)
+        return {"nome": v["nome"],
+                "celular": v["celular"],
+                "cpf": v["cpf"],
+                "data_nasc": ler_data(v["data_nasc"], "Data de nascimento")}
 
     def coletar_dados_paciente(self) -> dict:
-        print("(Digite 0 em qualquer campo para cancelar)")
-        try:
-            # Uso do ler_campo() garante que se digitar "0", o fluxo pula direto para o except OperacaoCanceladaError
-            nome = ler_campo("Nome: ")
-            celular = ler_campo("Celular: ")
-            cpf = ler_campo("CPF: ")
-            data_nasc = datetime.strptime(ler_campo("Data de nascimento (DD/MM/AAAA): "), "%d/%m/%Y").date()
-            if not nome or not celular or not cpf:
-                self.limite_mensagem("Existe(m) campo(s) obrigatório(s) vazio(s)")
-                return None
-        except OperacaoCanceladaError:
-            self.limite_mensagem("Operação cancelada.")
-            return None
-        except ValueError:
-            self.limite_mensagem("Data inválida. Use o formato DD/MM/AAAA.")
-            return None
-        return {"nome": nome,
-                "celular": celular,
-                "cpf": cpf,
-                "data_nasc": data_nasc}
+        return self.__janela.formulario(self.FORM, "Dados do paciente", self.CAMPOS, self.__converter)
 
     def escolher_paciente(self) -> str:
-        return input("CPF do paciente: ").strip()
+        return self.__janela.perguntar("CPF do paciente:") or ""
 
     def exibir_pacientes(self, pacientes):
-        if len(pacientes) == 0:
-            print("Nenhum paciente cadastrado.")
-            return
-        for paciente in pacientes:
-            print("-" * 30)
-            print(f"Nome: {paciente.nome}")
-            print(f"Celular: {paciente.celular}")
-            print(f"CPF: {paciente.cpf}")
-            print(f"Data de nascimento: {paciente.data_nasc.strftime('%d/%m/%Y')} ({paciente.idade} anos)")
+        linhas = [[p.nome, p.celular, p.cpf, p.data_nasc.strftime("%d/%m/%Y"), p.idade]
+                  for p in pacientes]
+        self.__janela.atualizar(self.TABELA, values=linhas)
+        if not linhas:
+            self.__janela.mensagem("Nenhum paciente cadastrado.")
 
     def limite_mensagem(self, mensagem: str):
-        print(mensagem)
-
-    
+        self.__janela.mensagem(mensagem)

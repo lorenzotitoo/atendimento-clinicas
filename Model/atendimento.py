@@ -62,9 +62,10 @@ class Atendimento:
         for pagamento in self.__pagamentos:
             if pagamento.data > data:
                 raise PagamentoAposDataError("Existem pagamentos com data posterior à data informada para o atendimento.")
-        if valor_total < total_pago:
+        total_devido = valor_total + sum((p.custo for p in self.__procedimentos), Decimal("0"))
+        if total_devido < total_pago:
             raise ValorInvalidoError(f"O valor total não pode ser menor que o valor já pago (R$ {total_pago:.2f}).")
-    
+
     @property
     def clinica(self) -> Clinica:
         return self.__clinica
@@ -196,9 +197,9 @@ class Atendimento:
             raise ValueError("Este pagamento não está associado ao atendimento.")
         self.__pagamentos.remove(pagamento)
 
+    def calcular_valor_procedimentos(self) -> Decimal:
+        return sum((p.custo for p in self.__procedimentos), Decimal("0"))
+
     def calcular_valor_restante(self) -> Decimal:
-        valores_pagos = []
-        for pagamento in self.__pagamentos:
-            valores_pagos.append(pagamento.valor_pago)
-        total_pago = sum(valores_pagos)
-        return self.__valor_total - total_pago
+        total_pago = sum((p.valor_pago for p in self.__pagamentos), Decimal("0"))
+        return self.__valor_total + self.calcular_valor_procedimentos() - total_pago

@@ -1,66 +1,65 @@
-from datetime import datetime
-from View.entrada import ler_campo, OperacaoCanceladaError
+import FreeSimpleGUI as sg
+from View.LimiteJanela import (LimiteJanela, exigir_campos, ler_hora, linha_campo,
+                               botoes_formulario, botao_opcao, tabela)
+
 
 class LimiteClinica:
+    PAINEL = "clinica"
+    FORM = "clinica_form"
+    TABELA = "clinica.tabela"
+    CAMPOS = {"nome": "Nome",
+              "cidade": "Cidade",
+              "descricao": "Descrição",
+              "horario_fun_inicio": "Horário de abertura (HH:MM)",
+              "horario_fun_fim": "Horário de fechamento (HH:MM)"}
+
+    def __init__(self):
+        self.__janela = LimiteJanela.instancia()
+        P = self.PAINEL
+        self.__janela.registrar_painel(P, [
+            [botao_opcao(P, 1, "Incluir"), botao_opcao(P, 2, "Listar"),
+             botao_opcao(P, 3, "Alterar"), botao_opcao(P, 4, "Excluir")],
+            [botao_opcao(P, 5, "Vincular prof."), botao_opcao(P, 6, "Remover prof."),
+             sg.Button("Voltar", key=f"{P}.voltar", size=(16, 1))],
+            [sg.HorizontalSeparator()],
+            [tabela(self.TABELA, ["Nome", "Cidade", "Descrição", "Funcionamento", "Profissionais"],
+                    [18, 14, 24, 14, 44])]])
+        self.__janela.registrar_painel(self.FORM, [
+            *[linha_campo(self.FORM, chave, rotulo) for chave, rotulo in self.CAMPOS.items()],
+            botoes_formulario(self.FORM)])
+
     def limite_opcoes(self) -> int:
-        print("\n===== CLÍNICAS =====")
-        print("1 - Incluir clínica")
-        print("2 - Listar clínicas")
-        print("3 - Alterar clínica")
-        print("4 - Excluir clínica")
-        print("5 - Vincular profissional")
-        print("6 - Remover profissional")
-        print("0 - Voltar")
-        try:
-            return int(input("Escolha uma opção: "))
-        except ValueError:
-            return -1
+        opcao = self.__janela.ler_opcao(self.PAINEL, "Clínicas")
+        if opcao != 0:
+            self.__janela.atualizar(self.TABELA, values=[])
+        return opcao
+
+    def __converter(self, v: dict) -> dict:
+        exigir_campos(v, self.CAMPOS)
+        return {"nome": v["nome"],
+                "cidade": v["cidade"],
+                "descricao": v["descricao"],
+                "horario_fun_inicio": ler_hora(v["horario_fun_inicio"], "Horário de abertura"),
+                "horario_fun_fim": ler_hora(v["horario_fun_fim"], "Horário de fechamento")}
 
     def coletar_dados_clinica(self) -> dict:
-        print("(Digite 0 em qualquer campo para cancelar)")
-        try:
-            # Uso do ler_campo() garante que se digitar "0", o fluxo pula direto para o except OperacaoCanceladaError
-            nome = ler_campo("Nome: ")
-            cidade = ler_campo("Cidade: ")
-            descricao = ler_campo("Descrição: ")
-            horario_fun_inicio = datetime.strptime(ler_campo("Horário de abertura (HH:MM): "), "%H:%M").time()
-            horario_fun_fim = datetime.strptime(ler_campo("Horário de fechamento (HH:MM): "), "%H:%M").time()
-            
-            if not nome or not cidade or not descricao:
-                self.limite_mensagem("Existe(m) campo(s) obrigatório(s) vazio(s)")
-                return None
-                
-        except OperacaoCanceladaError:
-            self.limite_mensagem("Operação cancelada.")
-            return None
-        except ValueError:
-            self.limite_mensagem("Horário inválido. Use o formato HH:MM.")
-            return None
-
-        return {"nome": nome,
-                "cidade": cidade,
-                "descricao": descricao,
-                "horario_fun_inicio": horario_fun_inicio,
-                "horario_fun_fim": horario_fun_fim}
+        return self.__janela.formulario(self.FORM, "Dados da clínica", self.CAMPOS, self.__converter)
 
     def escolher_clinica(self) -> str:
-        return input("Nome da clínica: ").strip()
+        return self.__janela.perguntar("Nome da clínica:") or ""
 
     def exibir_clinicas(self, clinicas):
-        if len(clinicas) == 0:
-            print("Nenhuma clínica cadastrada.")
-            return
+        linhas = []
         for clinica in clinicas:
-            print("-" * 30)
-            print(f"Nome: {clinica.nome}")
-            print(f"Cidade: {clinica.cidade}")
-            print(f"Descrição: {clinica.descricao}")
-            print(f"Funcionamento: {clinica.horario_fun_inicio.strftime('%H:%M')} às {clinica.horario_fun_fim.strftime('%H:%M')}")
-            print("Profissionais:")
-            if len(clinica.profissionais) == 0:
-                print("  Nenhum profissional vinculado.")
-            for profissional in clinica.profissionais:
-                print(f"  {profissional.nome} - {profissional.especialidade} ({profissional.registro_profissional})")
+            profissionais = "; ".join(
+                f"{p.nome} - {p.especialidade} ({p.registro_profissional})"
+                for p in clinica.profissionais) or "Nenhum"
+            funcionamento = (f"{clinica.horario_fun_inicio.strftime('%H:%M')} às "
+                             f"{clinica.horario_fun_fim.strftime('%H:%M')}")
+            linhas.append([clinica.nome, clinica.cidade, clinica.descricao, funcionamento, profissionais])
+        self.__janela.atualizar(self.TABELA, values=linhas)
+        if not linhas:
+            self.__janela.mensagem("Nenhuma clínica cadastrada.")
 
     def limite_mensagem(self, mensagem: str):
-        print(mensagem)
+        self.__janela.mensagem(mensagem)
